@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#a1c4fd">
+<title>Логичная Ферма v2</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  color:#2c3e50;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:linear-gradient(135deg,#a1c4fd 0%,#c2e9fb 100%);transition:background 3s ease}
+#app{height:100vh;display:grid;grid-template-columns:1fr 340px;grid-template-rows:64px 1fr;
+  gap:12px;padding:12px}
+.topbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 20px;
+  background:rgba(255,255,255,.65);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:18px;box-shadow:0 4px 20px rgba(0,0,0,.08);
+  border:1px solid rgba(255,255,255,.6)}
+.stat{font-weight:600;font-size:15px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.5)}
+.stat.money{background:linear-gradient(135deg,#ffd700,#ffb300);color:#333;font-weight:700;margin-left:auto}
+#download-btn{padding:8px 16px;border:none;border-radius:12px;background:#2c3e50;color:#fff;
+  font-family:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:all .2s}
+#download-btn:hover{background:#1a252f;transform:translateY(-1px)}
+.main-content,.sidebar{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.card{background:rgba(255,255,255,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:20px;padding:20px;box-shadow:0 8px 32px rgba(0,0,0,.06);
+  border:1px solid rgba(255,255,255,.5)}
+.card h2{font-size:16px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.hint{font-size:11px;color:#999;font-weight:400;margin-left:auto;text-align:right;max-width:60%}
+.level-badge{font-size:12px;background:linear-gradient(135deg,#4caf50,#2e7d32);color:#fff;
+  padding:3px 10px;border-radius:8px;font-weight:700;margin-left:auto}
+.location-header{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.location-header h2{font-size:18px;font-weight:700;margin:0;display:flex;align-items:center;gap:8px;flex:1}
+.back-btn{padding:8px 14px;border:none;border-radius:10px;background:#2c3e50;color:#fff;
+  font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.back-btn:hover{background:#1a252f;transform:translateX(-2px)}
+/* ============ ГРЯДКИ ============ */
+.plots-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:10px}
+.plot{aspect-ratio:1;position:relative;border-radius:14px;
+  background:linear-gradient(135deg,#a0826d 0%,#8b6f47 50%,#6b4f2f 100%);
+  border:3px solid #5a3f25;cursor:pointer;overflow:hidden;
+  transition:transform .15s,box-shadow .15s;
+  display:flex;align-items:center;justify-content:center}
+.plot:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.plot.empty::before{content:'+';position:absolute;color:rgba(255,255,255,.28);
+  font-size:32px;font-weight:300;pointer-events:none}
+.plot.ready{animation:ready-pulse 1.5s ease-in-out infinite;border-color:#ffd700}
+@keyframes ready-pulse{
+  0%,100%{box-shadow:inset 0 0 0 rgba(255,215,0,0)}
+  50%{box-shadow:inset 0 0 30px rgba(255,215,0,.6),0 0 20px rgba(255,215,0,.5)}}
+.crop-emoji{font-size:32px;transition:transform .4s;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.3));z-index:2}
+.growth-bar{position:absolute;top:4px;left:4px;right:4px;height:4px;
+  background:rgba(0,0,0,.3);border-radius:2px;overflow:hidden;z-index:3}
+.growth-fill{height:100%;background:linear-gradient(90deg,#8bc34a,#cddc39);transition:width .2s}
+.moisture-bar{position:absolute;bottom:0;left:0;right:0;height:5px;
+  background:rgba(0,0,0,.3);z-index:3}
+.moisture-fill{height:100%;background:linear-gradient(90deg,#4fc3f7,#29b6f6);transition:width .3s}
+.fert-badge{position:absolute;top:8px;right:8px;background:rgba(76,175,80,.92);
+  color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;z-index:3}
+/* ============ ЖИВОТНЫЕ ============ */
+.animals-list{display:flex;flex-wrap:wrap;gap:12px;min-height:60px;margin-bottom:12px}
+.animal{width:64px;height:64px;border-radius:50%;padding:5px;
+  background:conic-gradient(#4caf50 var(--progress,0%),#e0e0e0 0%);
+  cursor:pointer;transition:transform .2s;
+  box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.animal:hover{transform:scale(1.06)}
+.animal.hungry{background:conic-gradient(#ff9800 0%,#e0e0e0 0%)}
+.animal-inner{width:100%;height:100%;border-radius:50%;background:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:26px}
+.empty-state{color:#999;font-size:13px;padding:12px 0;text-align:center;width:100%}
+.buy-btn{padding:10px 14px;margin-right:8px;margin-bottom:8px;border:2px solid transparent;
+  border-radius:10px;background:rgba(255,255,255,.85);font-family:inherit;
+  font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;
+  gap:6px;transition:all .2s}
+.buy-btn:hover:not(:disabled){border-color:#4caf50;transform:translateY(-1px);
+  box-shadow:0 4px 12px rgba(0,0,0,.1)}
+button:disabled{opacity:.4;cursor:not-allowed!important}
+.buy-btn .price{color:#ff9800;font-weight:700;margin-left:4px}
+/* ============ КАРТА ============ */
+.map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.map-card{background:rgba(255,255,255,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:20px;padding:24px;box-shadow:0 8px 32px rgba(0,0,0,.06);
+  border:1px solid rgba(255,255,255,.5);text-align:center;
+  transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column;
+  align-items:center;gap:8px}
+.map-card:hover{transform:translateY(-4px);box-shadow:0 12px 40px rgba(0,0,0,.1)}
+.map-card.locked{opacity:.85}
+.map-icon{font-size:52px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,.15))}
+.map-card h3{font-size:18px;font-weight:700;margin:4px 0}
+.map-card p{font-size:12px;color:#666;margin:0 0 8px}
+.map-level{font-size:12px;background:linear-gradient(135deg,#4caf50,#2e7d32);color:#fff;
+  padding:3px 10px;border-radius:8px;font-weight:700}
+.map-price{font-size:14px;color:#ff9800;font-weight:700}
+.map-enter,.map-buy{padding:10px 24px;border:none;border-radius:12px;
+  font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;
+  color:#fff;background:linear-gradient(135deg,#4caf50,#2e7d32);margin-top:4px}
+.map-enter:hover{transform:scale(1.05)}
+.map-buy{background:linear-gradient(135deg,#ff9800,#f57c00)}
+.map-buy:hover:not(:disabled){transform:scale(1.05)}
+/* ============ МЕЛЬНИЦА / ПЕКАРНЯ ============ */
+.craft-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin-bottom:8px}
+.craft-slot{aspect-ratio:1;border-radius:14px;position:relative;overflow:hidden;
+  transition:all .2s}
+.craft-slot.empty{border:3px dashed #d0d0d0;display:flex;align-items:center;justify-content:center}
+.slot-empty-icon{font-size:28px;color:#d0d0d0}
+.craft-slot.busy{background:linear-gradient(135deg,#e3f2fd,#bbdefb);border:3px solid #64b5f6;
+  box-shadow:0 4px 12px rgba(33,150,243,.2)}
+.slot-content{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4px}
+.slot-emoji{font-size:28px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.15))}
+.slot-time{font-size:11px;font-weight:700;color:#1565c0}
+.slot-progress-bar{position:absolute;bottom:0;left:0;right:0;height:5px;background:rgba(0,0,0,.15)}
+.slot-progress-fill{height:100%;background:linear-gradient(90deg,#42a5f5,#1e88e5);transition:width .2s}
+.action-btn{width:100%;padding:14px 16px;border:2px solid #e0e0e0;border-radius:12px;
+  background:#fff;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;gap:10px;transition:all .15s;margin-bottom:8px;text-align:left}
+.action-btn:hover:not(:disabled){border-color:#4caf50;background:#f1f8e9;transform:translateY(-1px)}
+.action-btn .price{margin-left:auto;color:#ff9800;font-weight:700}
+.action-btn .count-badge{margin-left:auto;background:#f0f0f0;padding:2px 8px;
+  border-radius:8px;font-size:12px;color:#666;font-weight:700}
+.action-btn.upgrade{background:linear-gradient(135deg,#e8f5e9,#c8e6c9);border-color:#66bb6a}
+.action-btn.big{padding:16px;font-size:15px;justify-content:center;background:linear-gradient(135deg,#4caf50,#2e7d32);
+  color:#fff;border:none}
+.action-btn.big:hover:not(:disabled){transform:scale(1.02);background:linear-gradient(135deg,#66bb6a,#43a047)}
+.build-screen{text-align:center;padding:30px 20px}
+.build-screen .build-icon{font-size:80px;margin-bottom:16px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.15))}
+.build-screen h2{font-size:22px;margin-bottom:12px}
+.build-screen p{color:#666;line-height:1.7;margin-bottom:24px;max-width:400px;margin-left:auto;margin-right:auto}
+/* ============ ИНВЕНТАРЬ ============ */
+.inv-group{font-size:11px;color:#999;font-weight:700;text-transform:uppercase;
+  letter-spacing:1px;margin:8px 0 4px;padding-left:4px}
+.inv-item{display:flex;align-items:center;gap:8px;padding:7px 9px;
+  border-radius:10px;background:rgba(255,255,255,.55);margin-bottom:5px;font-size:13px}
+.inv-emoji{font-size:20px;width:24px;text-align:center}
+.inv-name{flex:1;font-weight:500;font-size:12px}
+.inv-count{font-weight:700;color:#555;font-size:12px}
+.sell-btn{padding:3px 9px;border:none;border-radius:8px;
+  background:linear-gradient(135deg,#ffd700,#ffb300);font-family:inherit;
+  font-size:11px;font-weight:700;cursor:pointer;color:#333;transition:transform .1s}
+.sell-btn:hover{transform:scale(1.06)}
+/* ============ МОДАЛКА ============ */
+.modal{display:none;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.4);backdrop-filter:blur(4px)}
+.modal-content{position:relative;background:#fff;border-radius:24px;padding:24px;
+  max-width:420px;width:calc(100% - 40px);max-height:85vh;overflow-y:auto;
+  box-shadow:0 20px 60px rgba(0,0,0,.3);animation:modal-in .25s ease-out}
+@keyframes modal-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.modal h2{font-size:20px;margin-bottom:12px}
+.modal-info{display:flex;gap:16px;padding:12px;background:#f5f5f5;
+  border-radius:12px;margin-bottom:16px;font-size:13px}
+.plant-btn{display:flex;align-items:center;gap:10px;width:100%;padding:12px;
+  margin-bottom:8px;border:2px solid #e0e0e0;border-radius:12px;background:#fff;
+  font-family:inherit;font-size:14px;cursor:pointer;transition:all .15s;text-align:left}
+.plant-btn:hover:not(.disabled){border-color:#4caf50;background:#f1f8e9}
+.plant-btn.disabled{opacity:.4;cursor:not-allowed}
+.pb-emoji{font-size:24px}
+.pb-name{font-weight:600;flex:1}
+.pb-cost{color:#ff9800;font-weight:700;font-size:13px}
+.pb-info{color:#999;font-size:11px;margin-left:auto}
+.cancel-btn{width:100%;padding:12px;margin-top:8px;border:none;border-radius:12px;
+  background:#f0f0f0;font-family:inherit;font-size:14px;font-weight:600;
+  cursor:pointer;color:#666}
+/* ============ ТОСТЫ ============ */
+#toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:200;
+  display:flex;flex-direction:column-reverse;gap:8px;pointer-events:none;max-width:90vw}
+.toast{background:rgba(0,0,0,.85);color:#fff;padding:10px 20px;border-radius:100px;
+  font-size:14px;font-weight:500;animation:toast-in .3s ease-out;white-space:nowrap}
+@keyframes toast-in{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toast-out{to{opacity:0;transform:translateY(20px)}}
+.fade-in{animation:fade-in .3s ease-out}
+@keyframes fade-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* ============ МОБИЛЬНАЯ АДАПТАЦИЯ ============ */
+@media (max-width:900px){
+  html,body{overflow-y:auto;height:auto}
+  #app{display:flex;flex-direction:column;height:auto;min-height:100vh;padding:8px}
+  .topbar{position:sticky;top:8px;z-index:10;padding:0 10px;gap:6px;flex-wrap:wrap}
+  .stat{font-size:12px;padding:6px 10px}
+  .main-content,.sidebar{overflow:visible}
+  .crop-emoji{font-size:24px}
+  .hint{display:none}
+  .map-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="stat" id="day-display">📅 День 1</div>
+    <div class="stat" id="weather-display">☀️ Солнечно</div>
+    <div class="stat money" id="money-display">💰 200</div>
+    <button id="download-btn">⬇ Скачать</button>
+  </header>
+  <main class="main-content" id="main-content"></main>
+  <aside class="sidebar">
+    <div class="card">
+      <h2>📦 Инвентарь</h2>
+      <div id="inventory"></div>
+    </div>
+  </aside>
+</div>
+<div class="modal" id="modal">
+  <div class="modal-backdrop" onclick="closeModal()"></div>
+  <div class="modal-content" id="modal-content"></div>
+</div>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+const SELF_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+/* ====== КОНСТАНТЫ ====== */
+const CROPS = {
+  wheat:  { name:'Пшеница',  emoji:'🌾', growTime:25, seedCost:5,  sellPrice:15 },
+  corn:   { name:'Кукуруза', emoji:'🌽', growTime:40, seedCost:12, sellPrice:35 },
+  tomato: { name:'Помидор',  emoji:'🍅', growTime:60, seedCost:18, sellPrice:65 },
+  carrot: { name:'Морковь',  emoji:'🥕', growTime:30, seedCost:8,  sellPrice:22 }
+};
+
+const PRODUCTS = {
+  // Сырьё
+  wheat:  { name:'Пшеница', emoji:'🌾', price:15, group:'🌾 Урожай' },
+  corn:   { name:'Кукуруза', emoji:'🌽', price:35, group:'🌾 Урожай' },
+  tomato: { name:'Помидор', emoji:'🍅', price:65, group:'🌾 Урожай' },
+  carrot: { name:'Морковь', emoji:'🥕', price:22, group:'🌾 Урожай' },
+  egg:    { name:'Яйцо', emoji:'🥚', price:50, group:'🐾 Животные' },
+  milk:   { name:'Молоко', emoji:'🥛', price:160, group:'🐾 Животные' },
+  // Мука
+  flour_wheat: { name:'Пш. мука', emoji:'🥣', price:25, group:'⚙️ Мука' },
+  flour_corn:  { name:'Кук. мука', emoji:'🥣', price:55, group:'⚙️ Мука' },
+  // Выпечка
+  bread:      { name:'Хлеб', emoji:'🍞', price:80, group:'🥖 Выпечка' },
+  corn_bread: { name:'Кук. хлеб', emoji:'🌽', price:150, group:'🥖 Выпечка' },
+  baguette:   { name:'Багет', emoji:'🥖', price:250, group:'🥖 Выпечка' },
+  pie:        { name:'Пирог', emoji:'🥧', price:500, group:'🥖 Выпечка' }
+};
+
+const ANIMALS = {
+  chicken: { name:'Курица', emoji:'🐔', cost:50,  eats:'wheat', eatAmount:1, produces:'egg',  produceTime:30, fertTime:30 },
+  cow:     { name:'Корова', emoji:'🐄', cost:200, eats:'corn',  eatAmount:2, produces:'milk', produceTime:60, fertTime:45 }
+};
+
+const WEATHER = {
+  sunny:  { name:'Солнечно', emoji:'☀️', growth:1.5, decay:1.2, rain:0 },
+  cloudy: { name:'Облачно',  emoji:'☁️', growth:1.0, decay:0.8, rain:0 },
+  rainy:  { name:'Дождь',    emoji:'🌧️', growth:0.9, decay:0.3, rain:3 }
+};
+
+const MILL_RECIPES = {
+  wheat: { name:'Пш. мука', input:'wheat', inputAmount:1, output:'flour_wheat', emoji:'🌾', time:8 },
+  corn:  { name:'Кук. мука', input:'corn', inputAmount:1, output:'flour_corn', emoji:'🌽', time:10 }
+};
+
+const BAKE_RECIPES = {
+  bread:      { name:'Хлеб',        emoji:'🍞', ingredients:{ flour_wheat:2 }, time:12 },
+  corn_bread: { name:'Кук. хлеб',   emoji:'🌽', ingredients:{ flour_corn:2 }, time:15 },
+  baguette:   { name:'Багет',       emoji:'🥖', ingredients:{ flour_wheat:3, egg:1 }, time:18 },
+  pie:        { name:'Пирог',       emoji:'🥧', ingredients:{ flour_wheat:2, milk:1, egg:1 }, time:25 }
+};
+
+const COSTS = {
+  millBuild: 500,
+  bakeryBuild: 1000,
+  upgrade: {
+    farm:   [null, 200, 500, 1200, 2500],
+    mill:   [null, 300, 700, 1500, 3000],
+    bakery: [null, 500, 1000, 2000, 4000]
+  }
+};
+
+/* ====== СОСТОЯНИЕ ====== */
+const state = {
+  day: 1,
+  time: 0.25,
+  money: 200,
+  weather: 'sunny',
+  currentLocation: 'map',
+  farm: {
+    level: 1,
+    plots: Array.from({length: 9}, () => ({ crop: null, moisture: 60, fertility: 30 }))
+  },
+  mill:   { built: false, level: 0, slots: [] },
+  bakery: { built: false, level: 0, slots: [] },
+  animals: [],
+  fertilizer: 0,
+  inv: {
+    wheat: 0, corn: 0, tomato: 0, carrot: 0,
+    egg: 0, milk: 0,
+    flour_wheat: 0, flour_corn: 0,
+    bread: 0, corn_bread: 0, baguette: 0, pie: 0
+  }
+};
+
+/* ====== УТИЛИТЫ ====== */
+function addLog(msg){
+  const toasts = document.getElementById('toasts');
+  while (toasts.children.length >= 4) toasts.removeChild(toasts.firstChild);
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  toasts.appendChild(t);
+  setTimeout(() => {
+    t.style.animation = 'toast-out .3s ease-in forwards';
+    setTimeout(() => t.remove(), 300);
+  }, 2200);
+}
+
+function closeModal(){ document.getElementById('modal').classList.remove('show'); }
+
+let lastPhase = null;
+function updateBackground(){
+  const t = state.time;
+  let phase;
+  if (t < 0.15) phase = 'night';
+  else if (t < 0.25) phase = 'dawn';
+  else if (t < 0.7) phase = 'day';
+  else if (t < 0.85) phase = 'dusk';
+  else phase = 'night';
+  if (phase === lastPhase) return;
+  lastPhase = phase;
+  const bgs = {
+    night: 'linear-gradient(135deg,#1a237e 0%,#311b92 50%,#2c3e50 100%)',
+    dawn:  'linear-gradient(135deg,#ff9a9e 0%,#fad0c4 100%)',
+    day:   'linear-gradient(135deg,#a1c4fd 0%,#c2e9fb 100%)',
+    dusk:  'linear-gradient(135deg,#fcb69f 0%,#a1c4fd 100%)'
+  };
+  document.body.style.background = bgs[phase];
+}
+
+/* ====== НАВИГАЦИЯ ====== */
+function enterLocation(loc){
+  state.currentLocation = loc;
+  updateUI();
+}
+
+/* ====== ДЕЙСТВИЯ ФЕРМЫ ====== */
+function plotClick(i){
+  const p = state.farm.plots[i];
+  if (p.crop){
+    const progress = p.crop.progress / p.crop.total;
+    if (progress >= 1){ harvest(i); }
+    else if (p.moisture >= 95){ addLog('Грядка уже полита 💧'); }
+    else {
+      p.moisture = Math.min(100, p.moisture + 45);
+      addLog('Полили 💧');
+      updateUI();
+    }
+  } else { openPlantMenu(i); }
+}
+
+function openPlantMenu(i){
+  const p = state.farm.plots[i];
+  const content = document.getElementById('modal-content');
+  let html = `<h2>🌱 Что посадить?</h2>
+    <div class="modal-info">
+      <span>💧 Влага: ${Math.floor(p.moisture)}%</span>
+      <span>🌿 Плодородие: ${Math.floor(p.fertility)}%</span>
+    </div>`;
+  for (const [id, crop] of Object.entries(CROPS)){
+    const canAfford = state.money >= crop.seedCost;
+    html += `<button class="plant-btn ${canAfford ? '' : 'disabled'}" onclick="plant(${i},'${id}')">
+      <span class="pb-emoji">${crop.emoji}</span>
+      <span class="pb-name">${crop.name}</span>
+      <span class="pb-cost">${crop.seedCost}💰</span>
+      <span class="pb-info">${crop.growTime}с</span>
+    </button>`;
+  }
+  if (p.fertility < 80 && state.fertilizer > 0){
+    html += `<button class="plant-btn" onclick="fertilize(${i})">
+      <span class="pb-emoji">🌿</span>
+      <span class="pb-name">Удобрить</span>
+      <span class="pb-cost">1 🌿</span>
+      <span class="pb-info">+30 плодородия</span>
+    </button>`;
+  }
+  html += `<button class="cancel-btn" onclick="closeModal()">Отмена</button>`;
+  content.innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+}
+
+function plant(i, type){
+  const crop = CROPS[type];
+  if (state.money < crop.seedCost){ addLog('Недостаточно денег!'); return; }
+  state.money -= crop.seedCost;
+  state.farm.plots[i].crop = { type, progress: 0, total: crop.growTime };
+  addLog(`Посадили ${crop.name} ${crop.emoji}`);
+  closeModal();
+  updateUI();
+}
+
+function harvest(i){
+  const p = state.farm.plots[i];
+  if (!p.crop) return;
+  const type = p.crop.type;
+  state.inv[type] = (state.inv[type] || 0) + 1;
+  p.crop = null;
+  addLog(`Собрали ${CROPS[type].name} ${CROPS[type].emoji} +1`);
+  updateUI();
+}
+
+function fertilize(i){
+  if (state.fertilizer < 1) return;
+  state.fertilizer--;
+  state.farm.plots[i].fertility = Math.min(100, state.farm.plots[i].fertility + 30);
+  addLog('Удобрили 🌿 +30 плодородия');
+  closeModal();
+  updateUI();
+}
+
+function sellItem(type){
+  const count = state.inv[type] || 0;
+  if (count === 0) return;
+  const price = PRODUCTS[type].price;
+  state.money += price;
+  state.inv[type]--;
+  addLog(`Продали ${PRODUCTS[type].emoji} +${price}💰`);
+  updateUI();
+}
+
+function buyAnimal(type){
+  const meta = ANIMALS[type];
+  if (state.money < meta.cost) return;
+  state.money -= meta.cost;
+  state.animals.push({ type, fed: false, produceTimer: 0, fertTimer: 0 });
+  addLog(`Купили ${meta.name} ${meta.emoji}!`);
+  updateUI();
+}
+
+function animalClick(i){
+  const a = state.animals[i];
+  const meta = ANIMALS[a.type];
+  if (a.fed){ addLog(`${meta.emoji} уже ест...`); return; }
+  const eatAmt = meta.eatAmount || 1;
+  if ((state.inv[meta.eats] || 0) < eatAmt){
+    addLog(`Нужно ${PRODUCTS[meta.eats].emoji} ×${eatAmt}!`);
+    return;
+  }
+  state.inv[meta.eats] -= eatAmt;
+  a.fed = true;
+  a.produceTimer = 0;
+  addLog(`${meta.emoji} покормлен ${PRODUCTS[meta.eats].emoji}×${eatAmt}`);
+  updateUI();
+}
+
+function upgradeFarm(){
+  if (state.farm.level >= 5) return;
+  const cost = COSTS.upgrade.farm[state.farm.level];
+  if (state.money < cost) return;
+  state.money -= cost;
+  state.farm.level++;
+  state.farm.plots.push({ crop: null, moisture: 60, fertility: 30 });
+  addLog(`🌾 Ферма улучшена до Ур. ${state.farm.level}! +1 грядка, +15% рост`);
+  updateUI();
+}
+
+/* ====== МЕЛЬНИЦА ====== */
+function buyMill(){
+  if (state.mill.built || state.money < COSTS.millBuild) return;
+  state.money -= COSTS.millBuild;
+  state.mill.built = true;
+  state.mill.level = 1;
+  state.mill.slots = [{ type: null, timer: 0, total: 0 }];
+  addLog('🏭 Мельница построена!');
+  updateUI();
+}
+
+function upgradeMill(){
+  if (state.mill.level >= 5) return;
+  const cost = COSTS.upgrade.mill[state.mill.level];
+  if (state.money < cost) return;
+  state.money -= cost;
+  state.mill.level++;
+  state.mill.slots.push({ type: null, timer: 0, total: 0 });
+  addLog(`🏭 Мельница → Ур. ${state.mill.level}! +1 слот`);
+  updateUI();
+}
+
+function startMill(type){
+  const recipe = MILL_RECIPES[type];
+  const slot = state.mill.slots.find(s => !s.type);
+  if (!slot) return;
+  if ((state.inv[recipe.input] || 0) < recipe.inputAmount) return;
+  state.inv[recipe.input] -= recipe.inputAmount;
+  slot.type = type;
+  slot.timer = 0;
+  slot.total = recipe.time / (1 + (state.mill.level - 1) * 0.1);
+  addLog(`⚙️ Помол: ${recipe.name}`);
+  updateUI();
+}
+
+/* ====== ПЕКАРНЯ ====== */
+function buyBakery(){
+  if (state.bakery.built || state.money < COSTS.bakeryBuild) return;
+  state.money -= COSTS.bakeryBuild;
+  state.bakery.built = true;
+  state.bakery.level = 1;
+  state.bakery.slots = [{ recipe: null, timer: 0, total: 0 }];
+  addLog('🥖 Пекарня построена!');
+  updateUI();
+}
+
+function upgradeBakery(){
+  if (state.bakery.level >= 5) return;
+  const cost = COSTS.upgrade.bakery[state.bakery.level];
+  if (state.money < cost) return;
+  state.money -= cost;
+  state.bakery.level++;
+  state.bakery.slots.push({ recipe: null, timer: 0, total: 0 });
+  addLog(`🥖 Пекарня → Ур. ${state.bakery.level}! +1 слот`);
+  updateUI();
+}
+
+function canBake(recipeId){
+  const r = BAKE_RECIPES[recipeId];
+  return Object.entries(r.ingredients).every(([k, v]) => (state.inv[k] || 0) >= v);
+}
+
+function startBake(recipeId){
+  const r = BAKE_RECIPES[recipeId];
+  const slot = state.bakery.slots.find(s => !s.recipe);
+  if (!slot) return;
+  if (!canBake(recipeId)) return;
+  for (const [k, v] of Object.entries(r.ingredients)){
+    state.inv[k] -= v;
+  }
+  slot.recipe = recipeId;
+  slot.timer = 0;
+  slot.total = r.time / (1 + (state.bakery.level - 1) * 0.1);
+  addLog(`🔥 Выпечка: ${r.name}`);
+  updateUI();
+}
+
+/* ====== РЕНДЕР КАРТЫ ====== */
+function renderMap(){
+  const millBtn = state.mill.built
+    ? `<div class="map-level">Ур. ${state.mill.level}</div><button class="map-enter" onclick="enterLocation('mill')">Войти →</button>`
+    : `<div class="map-price">${COSTS.millBuild}💰</div><button class="map-buy" onclick="buyMill()" ${state.money < COSTS.millBuild ? 'disabled' : ''}>Построить</button>`;
+  const bakeryBtn = state.bakery.built
+    ? `<div class="map-level">Ур. ${state.bakery.level}</div><button class="map-enter" onclick="enterLocation('bakery')">Войти →</button>`
+    : `<div class="map-price">${COSTS.bakeryBuild}💰</div><button class="map-buy" onclick="buyBakery()" ${state.money < COSTS.bakeryBuild ? 'disabled' : ''}>Построить</button>`;
+
+  return `
+    <div class="location-header">
+      <h2>🗺️ Карта хозяйства</h2>
+    </div>
+    <div class="map-grid fade-in">
+      <div class="map-card">
+        <div class="map-icon">🌾</div>
+        <h3>Ферма</h3>
+        <div class="map-level">Ур. ${state.farm.level}</div>
+        <p>Грядки, животные, удобрение</p>
+        <button class="map-enter" onclick="enterLocation('farm')">Войти →</button>
+      </div>
+      <div class="map-card ${state.mill.built ? '' : 'locked'}">
+        <div class="map-icon">🏭</div>
+        <h3>Мельница</h3>
+        <p>${state.mill.built ? 'Пшеница и кукуруза → мука' : 'Постройте для перемола урожая'}</p>
+        ${millBtn}
+      </div>
+      <div class="map-card ${state.bakery.built ? '' : 'locked'}">
+        <div class="map-icon">🥖</div>
+        <h3>Пекарня</h3>
+        <p>${state.bakery.built ? 'Хлеб, багеты и пироги из муки' : 'Постройте для выпечки'}</p>
+        ${bakeryBtn}
+      </div>
+    </div>
+  `;
+}
+
+/* ====== РЕНДЕР ФЕРМЫ ====== */
+function renderFarm(){
+  const plotsHtml = state.farm.plots.map((p, i) => {
+    let cls = 'plot'; let inner = '';
+    if (p.crop){
+      const crop = CROPS[p.crop.type];
+      const progress = Math.min(1, p.crop.progress / p.crop.total);
+      cls += progress >= 1 ? ' ready' : ' growing';
+      const scale = 0.55 + progress * 0.45;
+      inner = `<div class="crop-emoji" style="transform:scale(${scale})">${crop.emoji}</div>
+        <div class="growth-bar"><div class="growth-fill" style="width:${progress*100}%"></div></div>`;
+    } else { cls += ' empty'; }
+    return `<div class="${cls}" data-index="${i}">
+      ${inner}
+      ${p.fertility > 5 ? `<div class="fert-badge">🌿${Math.floor(p.fertility)}</div>` : ''}
+      <div class="moisture-bar"><div class="moisture-fill" style="width:${p.moisture}%"></div></div>
+    </div>`;
+  }).join('');
+
+  const animalsHtml = state.animals.length === 0
+    ? '<div class="empty-state">Пока никого нет</div>'
+    : state.animals.map((a, i) => {
+        const meta = ANIMALS[a.type];
+        const progress = a.fed ? (a.produceTimer / meta.produceTime * 100) : 0;
+        const cls = a.fed ? 'animal' : 'animal hungry';
+        return `<div class="${cls}" style="--progress:${progress}%" onclick="animalClick(${i})">
+          <div class="animal-inner">${meta.emoji}</div>
+        </div>`;
+      }).join('');
+
+  const farmCost = COSTS.upgrade.farm[state.farm.level];
+  const canUpgrade = state.farm.level < 5 && state.money >= farmCost;
+  const upgradeBlock = state.farm.level < 5 ? `
+    <div class="card">
+      <h2>⬆️ Улучшить ферму</h2>
+      <p style="font-size:12px;color:#666;margin-bottom:12px">
+        +1 грядка, +15% скорость роста растений
+      </p>
+      <button class="action-btn upgrade" onclick="upgradeFarm()" ${canUpgrade ? '' : 'disabled'}>
+        Улучшить до Ур. ${state.farm.level + 1}
+        <span class="price">${farmCost}💰</span>
+      </button>
+    </div>` : '';
+
+  return `
+    <div class="location-header">
+      <button class="back-btn" onclick="enterLocation('map')">← Карта</button>
+      <h2>🌾 Ферма <span class="level-badge">Ур. ${state.farm.level}</span></h2>
+    </div>
+    <div class="card">
+      <h2>🌱 Грядки <span class="hint">Кликни пустую → посадить<br>Кликни растущую → полить</span></h2>
+      <div class="plots-grid">${plotsHtml}</div>
+    </div>
+    <div class="card">
+      <h2>🐾 Животные <span class="hint">Кликни голодное → покормить</span></h2>
+      <div class="animals-list">${animalsHtml}</div>
+      <button class="buy-btn" onclick="buyAnimal('chicken')" ${state.money < ANIMALS.chicken.cost ? 'disabled' : ''}>
+        <span style="font-size:18px">🐔</span> Курица <span class="price">${ANIMALS.chicken.cost}💰</span>
+      </button>
+      <button class="buy-btn" onclick="buyAnimal('cow')" ${state.money < ANIMALS.cow.cost ? 'disabled' : ''}>
+        <span style="font-size:18px">🐄</span> Корова <span class="price">${ANIMALS.cow.cost}💰</span>
+      </button>
+    </div>
+    ${upgradeBlock}
+  `;
+}
+
+/* ====== РЕНДЕР МЕЛЬНИЦЫ ====== */
+function renderMill(){
+  if (!state.mill.built){
+    return `
+      <div class="location-header">
+        <button class="back-btn" onclick="enterLocation('map')">← Карта</button>
+        <h2>🏭 Мельница</h2>
+      </div>
+      <div class="card build-screen">
+        <div class="build-icon">🏭</div>
+        <h2>Постройте мельницу</h2>
+        <p>Мельница перемалывает пшеницу и кукурузу в муку.<br>
+           Мука нужна для выпечки в пекарне.</p>
+        <button class="action-btn big" onclick="buyMill()" ${state.money < COSTS.millBuild ? 'disabled' : ''}>
+          Построить за ${COSTS.millBuild}💰
+        </button>
+      </div>
+    `;
+  }
+
+  const speedBonus = (state.mill.level - 1) * 10;
+  const slotsHtml = state.mill.slots.map(s => {
+    if (!s.type){
+      return `<div class="craft-slot empty"><div class="slot-empty-icon">+</div></div>`;
+    }
+    const progress = Math.min(1, s.timer / s.total);
+    const emoji = MILL_RECIPES[s.type].emoji;
+    const remain = Math.max(0, s.total - s.timer).toFixed(1);
+    return `<div class="craft-slot busy">
+      <div class="slot-content">
+        <div class="slot-emoji">${emoji}</div>
+        <div class="slot-time">${remain}с</div>
+      </div>
+      <div class="slot-progress-bar"><div class="slot-progress-fill" style="width:${progress*100}%"></div></div>
+    </div>`;
+  }).join('');
+
+  const hasFree = state.mill.slots.some(s => !s.type);
+  const upCost = COSTS.upgrade.mill[state.mill.level];
+  const canUp = state.mill.level < 5 && state.money >= upCost;
+
+  return `
+    <div class="location-header">
+      <button class="back-btn" onclick="enterLocation('map')">← Карта</button>
+      <h2>🏭 Мельница <span class="level-badge">Ур. ${state.mill.level}</span></h2>
+    </div>
+    <div class="card">
+      <h2>⚙️ Слоты помола <span class="hint">+${speedBonus}% скорость</span></h2>
+      <div class="craft-slots">${slotsHtml}</div>
+    </div>
+    <div class="card">
+      <h2>🎯 Начать помол</h2>
+      <button class="action-btn" onclick="startMill('wheat')"
+        ${hasFree && (state.inv.wheat||0) > 0 ? '' : 'disabled'}>
+        <span>🌾</span> Пшеница → Пш. мука (8с)
+        <span class="count-badge">${state.inv.wheat || 0}</span>
+      </button>
+      <button class="action-btn" onclick="startMill('corn')"
+        ${hasFree && (state.inv.corn||0) > 0 ? '' : 'disabled'}>
+        <span>🌽</span> Кукуруза → Кук. мука (10с)
+        <span class="count-badge">${state.inv.corn || 0}</span>
+      </button>
+    </div>
+    ${state.mill.level < 5 ? `
+    <div class="card">
+      <h2>⬆️ Улучшить мельницу</h2>
+      <p style="font-size:12px;color:#666;margin-bottom:12px">
+        +1 слот помола, +10% скорость
+      </p>
+      <button class="action-btn upgrade" onclick="upgradeMill()" ${canUp ? '' : 'disabled'}>
+        Улучшить до Ур. ${state.mill.level + 1}
+        <span class="price">${upCost}💰</span>
+      </button>
+    </div>` : ''}
+  `;
+}
+
+/* ====== РЕНДЕР ПЕКАРНИ ====== */
+function renderBakery(){
+  if (!state.bakery.built){
+    return `
+      <div class="location-header">
+        <button class="back-btn" onclick="enterLocation('map')">← Карта</button>
+        <h2>🥖 Пекарня</h2>
+      </div>
+      <div class="card build-screen">
+        <div class="build-icon">🥖</div>
+        <h2>Постройте пекарню</h2>
+        <p>Пекарня выпекает хлеб, багеты и пироги из муки.<br>
+           Высокая маржа — требует муку, яйца и молоко.</p>
+        <button class="action-btn big" onclick="buyBakery()" ${state.money < COSTS.bakeryBuild ? 'disabled' : ''}>
+          Построить за ${COSTS.bakeryBuild}💰
+        </button>
+      </div>
+    `;
+  }
+
+  const speedBonus = (state.bakery.level - 1) * 10;
+  const slotsHtml = state.bakery.slots.map(s => {
+    if (!s.recipe){
+      return `<div class="craft-slot empty"><div class="slot-empty-icon">+</div></div>`;
+    }
+    const progress = Math.min(1, s.timer / s.total);
+    const r = BAKE_RECIPES[s.recipe];
+    const remain = Math.max(0, s.total - s.timer).toFixed(1);
+    return `<div class="craft-slot busy" style="background:linear-gradient(135deg,#fff3e0,#ffe0b2);border-color:#ffb74d">
+      <div class="slot-content">
+        <div class="slot-emoji">${r.emoji}</div>
+        <div class="slot-time" style="color:#e65100">${remain}с</div>
+      </div>
+      <div class="slot-progress-bar"><div class="slot-progress-fill" style="background:linear-gradient(90deg,#ffb74d,#f57c00);width:${progress*100}%"></div></div>
+    </div>`;
+  }).join('');
+
+  const hasFree = state.bakery.slots.some(s => !s.recipe);
+  const upCost = COSTS.upgrade.bakery[state.bakery.level];
+  const canUp = state.bakery.level < 5 && state.money >= upCost;
+
+  const recipesHtml = Object.entries(BAKE_RECIPES).map(([id, r]) => {
+    const can = hasFree && canBake(id);
+    const ing = Object.entries(r.ingredients)
+      .map(([k, v]) => `${PRODUCTS[k].emoji}×${v}`).join(' ');
+    return `<button class="action-btn" onclick="startBake('${id}')" ${can ? '' : 'disabled'}>
+      <span>${r.emoji}</span>
+      <span style="flex:1">${r.name} <small style="color:#999;font-weight:400">${ing}</small></span>
+      <span class="price">${r.time}с</span>
+    </button>`;
+  }).join('');
+
+  return `
+    <div class="location-header">
+      <button class="back-btn" onclick="enterLocation('map')">← Карта</button>
+      <h2>🥖 Пекарня <span class="level-badge">Ур. ${state.bakery.level}</span></h2>
+    </div>
+    <div class="card">
+      <h2>🔥 Слоты выпечки <span class="hint">+${speedBonus}% скорость</span></h2>
+      <div class="craft-slots">${slotsHtml}</div>
+    </div>
+    <div class="card">
+      <h2>🎯 Что испечь?</h2>
+      ${recipesHtml}
+    </div>
+    ${state.bakery.level < 5 ? `
+    <div class="card">
+      <h2>⬆️ Улучшить пекарню</h2>
+      <p style="font-size:12px;color:#666;margin-bottom:12px">
+        +1 слот выпечки, +10% скорость
+      </p>
+      <button class="action-btn upgrade" onclick="upgradeBakery()" ${canUp ? '' : 'disabled'}>
+        Улучшить до Ур. ${state.bakery.level + 1}
+        <span class="price">${upCost}💰</span>
+      </button>
+    </div>` : ''}
+  `;
+}
+
+/* ====== РЕНДЕР ИНВЕНТАРЯ ====== */
+function renderInventory(){
+  const groups = {};
+  for (const [type, count] of Object.entries(state.inv)){
+    if (count > 0){
+      const p = PRODUCTS[type];
+      if (!groups[p.group]) groups[p.group] = [];
+      groups[p.group].push({ type, count });
+    }
+  }
+  let html = '';
+  if (Object.keys(groups).length === 0 && state.fertilizer === 0){
+    html = '<div class="empty-state">Инвентарь пуст</div>';
+  } else {
+    for (const [groupName, items] of Object.entries(groups)){
+      html += `<div class="inv-group">${groupName}</div>`;
+      for (const { type, count } of items){
+        const p = PRODUCTS[type];
+        html += `<div class="inv-item">
+          <span class="inv-emoji">${p.emoji}</span>
+          <span class="inv-name">${p.name}</span>
+          <span class="inv-count">×${count}</span>
+          <button class="sell-btn" onclick="sellItem('${type}')">+${p.price}💰</button>
+        </div>`;
+      }
+    }
+    if (state.fertilizer > 0){
+      html += `<div class="inv-item" style="background:rgba(76,175,80,.15)">
+        <span class="inv-emoji">🌿</span>
+        <span class="inv-name">Удобрение</span>
+        <span class="inv-count">×${state.fertilizer}</span>
+      </div>`;
+    }
+  }
+  document.getElementById('inventory').innerHTML = html;
+}
+
+/* ====== ГЛАВНЫЙ РЕНДЕР ====== */
+function updateUI(){
+  document.getElementById('day-display').textContent = `📅 День ${state.day}`;
+  document.getElementById('weather-display').textContent =
+    `${WEATHER[state.weather].emoji} ${WEATHER[state.weather].name}`;
+  document.getElementById('money-display').textContent = `💰 ${Math.floor(state.money)}`;
+
+  const main = document.getElementById('main-content');
+  let content = '';
+  switch (state.currentLocation){
+    case 'farm':   content = renderFarm(); break;
+    case 'mill':   content = renderMill(); break;
+    case 'bakery': content = renderBakery(); break;
+    default:       content = renderMap();
+  }
+  main.innerHTML = content;
+
+  if (state.currentLocation === 'farm'){
+    const grid = main.querySelector('.plots-grid');
+    if (grid){
+      grid.addEventListener('click', e => {
+        const plot = e.target.closest('.plot');
+        if (plot) plotClick(+plot.dataset.index);
+      });
+    }
+  }
+
+  renderInventory();
+  updateBackground();
+}
+
+/* ====== ИГРОВОЙ ЦИКЛ ====== */
+function rollWeather(){
+  const r = Math.random();
+  state.weather = r < 0.45 ? 'sunny' : r < 0.75 ? 'cloudy' : 'rainy';
+  addLog(`${WEATHER[state.weather].emoji} День ${state.day}: ${WEATHER[state.weather].name}`);
+}
+
+let lastTime = performance.now();
+let lastUIUpdate = 0;
+
+function gameLoop(now){
+  const dt = Math.min((now - lastTime) / 1000, 0.5);
+  lastTime = now;
+  update(dt, now);
+  requestAnimationFrame(gameLoop);
+}
+
+function update(dt, now){
+  const dayLength = 100;
+  state.time += dt / dayLength;
+  if (state.time >= 1){
+    state.time -= 1;
+    state.day++;
+    rollWeather();
+  }
+
+  const isNight = state.time < 0.15 || state.time > 0.85;
+  const nightMod = isNight ? 0.3 : 1.0;
+  const weather = WEATHER[state.weather];
+  const farmBonus = 1 + (state.farm.level - 1) * 0.15;
+
+  // Грядки
+  for (const p of state.farm.plots){
+    p.moisture = Math.max(0, p.moisture - weather.decay * dt * 2);
+    if (weather.rain > 0) p.moisture = Math.min(100, p.moisture + weather.rain * dt * 3);
+    p.fertility = Math.max(0, p.fertility - 0.3 * dt);
+    if (p.crop && p.moisture > 15){
+      const speed = weather.growth * nightMod * (1 + p.fertility / 100) * farmBonus;
+      p.crop.progress = Math.min(p.crop.total, p.crop.progress + speed * dt);
+    }
+  }
+
+  // Животные
+  for (const a of state.animals){
+    const meta = ANIMALS[a.type];
+    a.fertTimer += dt;
+    if (a.fertTimer >= meta.fertTime){
+      a.fertTimer = 0;
+      state.fertilizer++;
+    }
+    if (a.fed){
+      a.produceTimer += dt;
+      if (a.produceTimer >= meta.produceTime){
+        a.produceTimer = 0;
+        a.fed = false;
+        state.inv[meta.produces] = (state.inv[meta.produces] || 0) + 1;
+        addLog(`${meta.emoji} произвёл ${PRODUCTS[meta.produces].emoji}!`);
+      }
+    }
+  }
+
+  // Мельница
+  if (state.mill.built){
+    for (const s of state.mill.slots){
+      if (s.type && s.total > 0){
+        s.timer += dt;
+        if (s.timer >= s.total){
+          const r = MILL_RECIPES[s.type];
+          state.inv[r.output] = (state.inv[r.output] || 0) + 1;
+          addLog(`✅ ${r.name} готово!`);
+          s.type = null; s.timer = 0; s.total = 0;
+        }
+      }
+    }
+  }
+
+  // Пекарня
+  if (state.bakery.built){
+    for (const s of state.bakery.slots){
+      if (s.recipe && s.total > 0){
+        s.timer += dt;
+        if (s.timer >= s.total){
+          const r = BAKE_RECIPES[s.recipe];
+          state.inv[s.recipe] = (state.inv[s.recipe] || 0) + 1;
+          addLog(`✅ ${r.name} готов!`);
+          s.recipe = null; s.timer = 0; s.total = 0;
+        }
+      }
+    }
+  }
+
+  if (now - lastUIUpdate > 150){
+    updateUI();
+    lastUIUpdate = now;
+  }
+}
+
+/* ====== СКАЧИВАНИЕ ====== */
+document.getElementById('download-btn').addEventListener('click', () => {
+  const blob = new Blob([SELF_HTML], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'logic-farm-v2.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const btn = document.getElementById('download-btn');
+  const orig = btn.textContent;
+  btn.textContent = '✓ Скачано';
+  setTimeout(() => btn.textContent = orig, 1500);
+});
+
+document.addEventListener('visibilitychange', () => { lastTime = performance.now(); });
+
+updateUI();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
